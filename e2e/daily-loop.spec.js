@@ -422,3 +422,40 @@ test('owner-scoped records and private uploads stay isolated between two users',
   expect(ownerStillSeesEntry.status()).toBe(200);
   expect(await ownerStillSeesEntry.text()).toContain(sentinel);
 });
+
+test('mixed Stream capture can be reviewed separately from an older entry', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerDisposableUser(page, request, 'mixed');
+  const input = page.getByPlaceholder('Capture a thought, task, or reminder…');
+  for (const text of [
+    'I need to renew my license.',
+    "Maybe later. We need milk, cat litter and yarn\nI'd like to learn about tap dance\nI need to call the dentist tomorrow.",
+  ]) {
+    await input.fill(text);
+    await page.getByRole('button', { name: 'Create entry' }).click();
+    await expect(input).toHaveValue('');
+  }
+  await page.locator('article').filter({ hasText: 'tap dance' })
+    .getByRole('link', { name: 'Review suggestions' }).click();
+  await expect(page.getByRole('link', { name: 'Full inbox' })).toBeVisible();
+  for (const title of ['Milk', 'Cat litter', 'Yarn', 'Tap dance', 'Call the dentist']) {
+    await expect(page.getByLabel('Select ' + title, { exact: true })).toHaveCount(1);
+  }
+  await expect(page.locator('article')).toHaveCount(5);
+  await expect(page.getByLabel('Due date')).toHaveValue(torontoISODate(1));
+  await page.locator('article').filter({ has: page.getByLabel('Select Milk') })
+    .getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.locator('article')).toHaveCount(4);
+  await page.reload();
+  await expect(page.locator('article')).toHaveCount(4);
+  await page.getByRole('link', { name: 'Full inbox' }).click();
+  await expect(page.getByLabel('Select Renew my license')).toHaveCount(1);
+  await expect(page.locator('article')).toHaveCount(5);
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Review categories' })
+    .getByRole('link', { name: /Gather/i }).click();
+  await expect(page.locator('article')).toHaveCount(2);
+  await expect(page.getByLabel('Select Milk')).toHaveCount(0);
+  await expect(page.getByLabel('Select Yarn')).toHaveCount(1);
+  await expect(page.getByLabel('Select Cat litter')).toHaveCount(1);
+});

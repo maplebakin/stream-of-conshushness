@@ -28,7 +28,7 @@ function looksLikeJunk(text){
   if(FILLER.some(p=>p.test(s))) return true;
   const letters=(s.match(/[A-Za-z\u00C0-\u024F]/g)||[]).length;
   const punct=(s.match(/[.,!?…]/g)||[]).length;
-  if(letters<8 || punct>letters/2) return true;
+  if((letters<8 && !/^(?:pay|call|text|feed|wash|fix|email|send)\s+\p{L}{2,}$/iu.test(s)) || punct>letters/2) return true;
   return false;
 }
 

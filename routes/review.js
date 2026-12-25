@@ -260,15 +260,33 @@ router.get('/', async (req, res) => {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
     const limit = clampLimit(req.query.limit);
+    const { entryId } = req.query;
+    if (entryId !== undefined && (typeof entryId !== 'string' || !/^[a-f0-9]{24}$/i.test(entryId))) {
+      return res.status(400).json({ error: 'Invalid entry ID' });
+    }
+    // Scope the database queries before limiting or counting the inbox.
+    const entryScope = entryId ? { entryId } : {};
+    const taskScope = entryId
+      ? { sourceRippleId: { $in: await Ripple.distinct('_id', { userId, entryId }) } }
+      : {};
     // In-flight accept/reject states remain review-visible so a browser or
     // server interruption can be retried instead of stranding the inference.
     const pendingStatus = { $in: ['pending', 'accepting', 'rejecting'] };
     const pendingAcceptanceStatus = { $in: ['pending', 'accepting'] };
-    const pendingTaskQuery = { userId, status: pendingStatus };
+    const pendingTaskQuery = { userId, status: pendingStatus, ...taskScope };
+    const suggestionQuery = {
+      userId, status: pendingAcceptanceStatus, ...(entryId ? { sourceEntryId: entryId } : {}),
+    };
+    const calendarQuery = {
+      userId, ...entryScope,
+      source: 'entry-automation',
+      automationReviewStatus: { $nin: ['kept', 'dismissed'] },
+    };
     const allRepresentedRippleIds = typeof SuggestedTask.distinct === 'function'
       ? (await SuggestedTask.distinct('sourceRippleId', pendingTaskQuery)).filter(Boolean)
       : [];
     const pendingRippleQuery = {
+      ...entryScope,
       userId,
       status: 'pending',
       ...(allRepresentedRippleIds.length ? { _id: { $nin: allRepresentedRippleIds } } : {}),
@@ -291,19 +309,19 @@ router.get('/', async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
-      SuggestedGatherItem.find({ userId, status: pendingAcceptanceStatus })
+      SuggestedGatherItem.find(suggestionQuery)
         .populate({ path: 'clusters', select: 'name slug icon color', match: { ownerId: userId } })
         .populate({ path: 'sourceEntryId', select: '_id', match: { userId } })
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
-      SuggestedInterest.find({ userId, status: pendingAcceptanceStatus })
+      SuggestedInterest.find(suggestionQuery)
         .populate({ path: 'clusters', select: 'name slug icon color', match: { ownerId: userId } })
         .populate({ path: 'sourceEntryId', select: '_id', match: { userId } })
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
-      SuggestedSchedule.find({ userId, status: pendingAcceptanceStatus })
+      SuggestedSchedule.find(suggestionQuery)
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
@@ -311,20 +329,12 @@ router.get('/', async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
-      Appointment.find({
-        userId,
-        source: 'entry-automation',
-        automationReviewStatus: { $nin: ['kept', 'dismissed'] },
-      })
+      Appointment.find(calendarQuery)
         .populate({ path: 'entryId', select: '_id', match: { userId } })
         .sort({ date: 1, startDate: 1, createdAt: -1 })
         .limit(limit)
         .lean(),
-      ImportantEvent.find({
-        userId,
-        source: 'entry-automation',
-        automationReviewStatus: { $nin: ['kept', 'dismissed'] },
-      })
+      ImportantEvent.find(calendarQuery)
         .populate({ path: 'entryId', select: '_id', match: { userId } })
         .sort({ date: 1, createdAt: -1 })
         .limit(limit)
@@ -362,20 +372,12 @@ router.get('/', async (req, res) => {
 
     const [taskCount, gatherCount, interestCount, scheduleCount, rippleCount, appointmentCount, eventCount] = await Promise.all([
       countDocuments(SuggestedTask, pendingTaskQuery, suggestedTasks.length),
-      countDocuments(SuggestedGatherItem, { userId, status: pendingAcceptanceStatus }, suggestedGatherItems.length),
-      countDocuments(SuggestedInterest, { userId, status: pendingAcceptanceStatus }, suggestedInterests.length),
-      countDocuments(SuggestedSchedule, { userId, status: pendingAcceptanceStatus }, suggestedSchedules.length),
+      countDocuments(SuggestedGatherItem, suggestionQuery, suggestedGatherItems.length),
+      countDocuments(SuggestedInterest, suggestionQuery, suggestedInterests.length),
+      countDocuments(SuggestedSchedule, suggestionQuery, suggestedSchedules.length),
       countDocuments(Ripple, pendingRippleQuery, standaloneRipples.length),
-      countDocuments(Appointment, {
-        userId,
-        source: 'entry-automation',
-        automationReviewStatus: { $nin: ['kept', 'dismissed'] },
-      }, appointments.length),
-      countDocuments(ImportantEvent, {
-        userId,
-        source: 'entry-automation',
-        automationReviewStatus: { $nin: ['kept', 'dismissed'] },
-      }, events.length),
+      countDocuments(Appointment, calendarQuery, appointments.length),
+      countDocuments(ImportantEvent, calendarQuery, events.length),
     ]);
     const counts = {
       tasks: taskCount,

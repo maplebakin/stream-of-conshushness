@@ -1,3 +1,5 @@
+import { journalThoughts } from './journalThoughts.js';
+import { extractGatherItems, hasScheduledActionSignal } from './gatherExtractor.js';
 // utils/rippleExtractor.js
 // Ultra-calm task/ripple extraction with strong-intent gating.
 // Fires only on: need to / have to / must / don't forget to / remind me to / line-start "TODO:"
@@ -225,8 +227,20 @@ function dedupeByKey(items, keyFn){const seen=new Set();const out=[];for(const i
 export function extractTasks(text, entryDateISO) {
   if (!text || typeof text !== 'string') return [];
   const date = entryDateISO || toISO(new Date());
-  const tasks = [];
+  const tasks = journalThoughts(text).flatMap(thought => {
+    if (/\b(?:i|we) need to (?:buy|pick up)\b/i.test(thought) &&
+        !hasScheduledActionSignal(thought) && !parseDueDate(thought, date) &&
+        !parseRecurrence(thought) && extractGatherItems(thought).length) return [];
+    return tasksFromThought(thought, date);
+  });
+  const cleanedTasks = tasks.filter(t => t.text && String(t.text).trim().length >= 3);
+  const deduped = dedupeByKey(cleanedTasks, t => t.text.toLowerCase());
+  deduped.sort((a,b)=>b.confidence-a.confidence);
+  return deduped.slice(0, MAX_SUGGESTIONS);
+}
 
+function tasksFromThought(text, date) {
+  const tasks = [];
   for (const pat of INTENT_PATS) {
     let idx = 0, m;
     while ((m = pat.exec(text.slice(idx))) !== null) {
@@ -266,10 +280,7 @@ export function extractTasks(text, entryDateISO) {
   const deadlineCandidate=deadlineActionCandidate(text,date);
   if(deadlineCandidate) tasks.push(deadlineCandidate);
 
-  const cleanedTasks = tasks.filter(t => t.text && String(t.text).trim().length >= 3);
-  const deduped = dedupeByKey(cleanedTasks, t => t.text.toLowerCase());
-  deduped.sort((a,b)=>b.confidence-a.confidence);
-  return deduped.slice(0, MAX_SUGGESTIONS);
+  return tasks;
 }
 
 export function extractRipplesFromEntry({ text = '', entryDate = null, originalContext = null } = {}) {

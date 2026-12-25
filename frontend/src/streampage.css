@@ -401,8 +401,16 @@
   line-height: 1.68;
 }
 
+.entry-actions .entry-review {
+  display: inline-flex;
+  align-items: center;
+  margin-right: auto;
+  color: var(--color-plum);
+}
+
 .entry-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
 }

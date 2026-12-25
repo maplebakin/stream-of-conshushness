@@ -2,10 +2,11 @@ import { Link } from 'react-router-dom';
 import './ReviewInboxSummary.css';
 
 const REVIEW_LINKS = [
-  { key: 'tasks', label: 'Tasks', to: '/review' },
-  { key: 'ripples', label: 'Ripples', to: '/ripples' },
-  { key: 'gather', label: 'Gather', to: '/gather-lists' },
-  { key: 'interests', label: 'Interests', to: '/interests' },
+  { key: 'calendar', label: 'Calendar' },
+  { key: 'tasks', label: 'Tasks' },
+  { key: 'ripples', label: 'Ripples' },
+  { key: 'gather', label: 'Gather' },
+  { key: 'interests', label: 'Interests' },
 ];
 
 export default function ReviewInboxSummary({ counts = {}, total = 0, className = '' }) {
@@ -23,10 +24,10 @@ export default function ReviewInboxSummary({ counts = {}, total = 0, className =
         <Link className="review-inbox-summary__all" to="/review">Open review</Link>
       </div>
       <nav className="review-inbox-summary__links" aria-label="Review categories">
-        {REVIEW_LINKS.map(({ key, label, to }) => {
+        {REVIEW_LINKS.map(({ key, label }) => {
           const count = Number(counts[key]) || 0;
           return (
-            <Link key={key} to={to} className="review-inbox-summary__link">
+            <Link key={key} to={`/review?group=${key}`} className="review-inbox-summary__link">
               <span>{label}</span>
               <strong aria-label={`${count} pending ${label.toLowerCase()}`}>{count}</strong>
             </Link>

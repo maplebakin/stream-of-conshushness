@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   Check,
@@ -467,12 +467,21 @@ function ScheduleReviewItem({
 }
 
 export default function ReviewInbox() {
+  const [params] = useSearchParams();
+  const entryId = params.get('entryId') || '';
+  const group = params.get('group');
+  const initialGroup = GROUPS.some(({ key }) => key === group) ? group : 'all';
+  return <ReviewQueue key={JSON.stringify([entryId, initialGroup])} entryId={entryId} initialGroup={initialGroup} />;
+}
+
+function ReviewQueue({ entryId, initialGroup }) {
   const { showToast } = useToast();
   const [items, setItems] = useState([]);
   const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeGroup, setActiveGroup] = useState('all');
+  const [activeGroup, setActiveGroup] = useState(initialGroup);
+  const activeLabel = GROUPS.find(group => group.key === activeGroup)?.label;
   const [query, setQuery] = useState('');
   const [busyIds, setBusyIds] = useState(() => new Set());
   const [drafts, setDrafts] = useState({});
@@ -492,7 +501,7 @@ export default function ReviewInbox() {
     setLoading(true);
     setError('');
     try {
-      const data = await listReviewItems();
+      const data = await listReviewItems(entryId ? { entryId } : {});
       if (sequence !== loadSequenceRef.current || mutationVersion !== mutationVersionRef.current) return;
       setItems(data.items);
       setCounts(data.counts);
@@ -507,7 +516,7 @@ export default function ReviewInbox() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [entryId]);
 
   useEffect(() => {
     load();
@@ -876,7 +885,10 @@ export default function ReviewInbox() {
         <div>
           <h1 className="page-title">Review Inbox</h1>
           <p className="page-subtitle">
-            Tasks, gather items, interests, ripples, and entry-created calendar items waiting for a decision.
+            {entryId ? <>Only this entry · <Link to="/">Back to Stream</Link> · <Link to="/review">Full inbox</Link></>
+              : activeGroup !== 'all'
+                ? <>{activeLabel} only · <Link to="/review" onClick={() => setActiveGroup('all')}>Full inbox</Link></>
+                : 'Tasks, gather items, interests, ripples, and entry-created calendar items waiting for a decision.'}
           </p>
         </div>
         <div className="page-actions">
@@ -1017,10 +1029,10 @@ export default function ReviewInbox() {
       {loading && <div className="review-empty" role="status">Loading review items...</div>}
       {!loading && error && <div className="alert error" role="alert">{error}</div>}
       {!loading && !error && visibleCount === 0 && (
-        <CalmEmptyState title={totalCount ? 'Nothing matches this view' : 'You’re caught up'}>
+        <CalmEmptyState title={totalCount ? 'Nothing matches this view' : entryId ? 'Nothing waiting on this entry' : 'You’re caught up'}>
           {totalCount
             ? 'Try another filter or clear your search.'
-            : 'When the Stream notices a useful task, idea, Ripple, or date, it will wait here for your say.'}
+            : entryId ? 'Your other entries are in the full inbox.' : 'When the Stream notices a useful task, idea, Ripple, or date, it will wait here for your say.'}
         </CalmEmptyState>
       )}
 

@@ -1,3 +1,5 @@
+import { journalThoughts } from './journalThoughts.js';
+
 const MAX_SUGGESTIONS = 5;
 
 const LISTS = {
@@ -182,6 +184,10 @@ export function hasScheduledActionSignal(text = '') {
 }
 
 export function extractGatherItems(text = '') {
+  return dedupe(journalThoughts(text).flatMap(extractThought)).slice(0, MAX_SUGGESTIONS);
+}
+
+function extractThought(text) {
   const sourceText = cleanPhrase(text);
   if (!sourceText) return [];
   if (ACTION_REMINDER_GATE.test(sourceText)) return [];
@@ -193,23 +199,32 @@ export function extractGatherItems(text = '') {
     let match;
     while ((match = pattern.exec(sourceText)) !== null) {
       const raw = cleanPhrase(match[1]);
-      const title = normalizeTitle(raw, match[0]);
-      if (!title || title.length < 3) continue;
+      if (/^to\s+(?!(?:get|buy|grab|pick\s+up|purchase)\b)/i.test(raw)) continue;
+      const phrase = stripLeadingNoise(raw);
+      const parts = phrase.split(/,\s*(?:and\s+)?|\s+and\s+/i);
+      const list = parts.length > 1 && parts.every(part =>
+        part.length >= 3 && (phrase.includes(',') || classifyList(part) !== LISTS.buy)
+      );
+      for (const part of list ? parts : [raw]) {
+        const basis = list ? part : match[0];
+        const title = normalizeTitle(part, basis);
+        if (!title || title.length < 3) continue;
 
-      const classificationBasis = `${match[0]} ${title}`;
-      suggestions.push({
-        title,
-        description: '',
-        list: classifyList(classificationBasis),
-        sourceText,
-        confidence: 0.78,
-        reason: 'needPhrase',
-        tags: extractTags(classificationBasis),
-      });
+        const classificationBasis = `${basis} ${title}`;
+        suggestions.push({
+          title,
+          description: '',
+          list: classifyList(classificationBasis),
+          sourceText,
+          confidence: 0.78,
+          reason: 'needPhrase',
+          tags: extractTags(classificationBasis),
+        });
+      }
     }
   }
 
-  return dedupe(suggestions).slice(0, MAX_SUGGESTIONS);
+  return suggestions;
 }
 
 export default { extractGatherItems };

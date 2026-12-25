@@ -299,14 +299,17 @@ See [AGENTS.md](./AGENTS.md) for detailed contributor guidelines, including:
 
 ## Key Features Explained
 
-### Ripple Extraction
+### Reviewing a mixed entry
 
-The app uses NLP to automatically extract action items from journal entries:
-1. User writes entry in rich text editor
-2. System analyzes text for strong intent phrases ("need to", "must", "don't forget")
-3. Creates "ripple" records with status `pending`
-4. User reviews ripples in `/ripples` page
-5. Can approve, dismiss, or convert ripples to tasks
+Write one entry in Stream. For example, try this on a new account.
+
+> We need milk, cat litter and yarn.
+> I'd like to learn about tap dance.
+> I need to call the dentist tomorrow.
+
+Choose **Review suggestions** on the entry to see three Gather items, one interest and one task. The due date follows the journal date. You can edit and accept the task, accept just the milk, or come back later. **Full inbox** returns to all pending entries. The category links above the feed open filtered views of that inbox.
+
+Extraction uses rules. Sentence breaks, new lines and semicolons help separate thoughts. A clear purchase list can produce several items, while an ambiguous phrase may stay together. The existing per-entry caps are three tasks, five Gather suggestions and five interests. Existing Gather items or prior decisions can reduce those counts.
 
 ### Cluster System
 

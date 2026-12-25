@@ -122,7 +122,7 @@ export default function MainPage() {
   const quickEntryDateRef = useRef('');
   const entriesRequestSequenceRef = useRef(0);
   const currentOwnerRef = useRef('');
-  const reviewCount = useReviewCount(Boolean(token), reviewRefreshKey);
+  const reviewCount = useReviewCount(Boolean(token), reviewRefreshKey, true);
   const quickDraftKey = streamDraftKey(user);
   const ownerId = String(user?.userId || user?._id || user?.id || '').trim();
   currentOwnerRef.current = ownerId;
@@ -592,9 +592,6 @@ export default function MainPage() {
                     ))}
                   </span>
                 )}
-                {entry.suggestedTasks?.length > 0 && (
-                  <span className="ripple-indicator" title="Suggested tasks found">💡</span>
-                )}
               </div>
 
 
@@ -612,6 +609,11 @@ export default function MainPage() {
 />
 
               <div className="entry-actions">
+                {(reviewCount.pendingEntries.has(entry._id) || reviewCount.truncated) && (
+                  <Link className="icon-btn icon-btn--text entry-review" to={`/review?entryId=${entry._id}`}>
+                    {reviewCount.pendingEntries.has(entry._id) ? 'Review suggestions' : 'Check inbox'}
+                  </Link>
+                )}
                 <button
                   type="button"
                   className="icon-btn icon-btn--text"

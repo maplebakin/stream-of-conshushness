@@ -16,7 +16,7 @@ import * as chrono from "chrono-node";
 import analyzeEntry from "./analyzeEntry.js";
 import { extractEntrySuggestions, extractRipplesFromEntry } from "./rippleExtractor.js";
 import { sieveRipples } from "./rippleSieve.js";
-import { extractGatherItems, hasScheduledActionSignal, normalizeGatherTitleKey } from "./gatherExtractor.js";
+import { extractGatherItems, normalizeGatherTitleKey } from "./gatherExtractor.js";
 import { extractInterests, normalizeInterestTitleKey } from "./interestExtractor.js";
 import { todayISOInTZ, normalizeDate } from "./date.js";
 import { logSafeError } from "./errorHandler.js";
@@ -183,14 +183,6 @@ function buildSuggestedTasks(options = {}) {
   } catch (err) {
     logSafeError('entry automation task extraction failed', err);
     return [];
-  }
-}
-
-function isGatherOnlyEntry(text = "") {
-  try {
-    return !hasScheduledActionSignal(text) && (extractGatherItems(text) || []).length > 0;
-  } catch {
-    return false;
   }
 }
 
@@ -1356,10 +1348,9 @@ export async function createEntryWithAutomation({ userId, payload = {} }) {
     cluster: normalized.cluster,
     section: normalized.section,
   });
-  const gatherOnlyEntry = isGatherOnlyEntry(normalized.text);
   const interestOnlyEntry = isInterestOnlyEntry(normalized.text, candidateTasks);
   const parsedSchedule = parseWorkSchedule(normalized.text, normalized.date);
-  const suggestedTasks = gatherOnlyEntry || interestOnlyEntry || parsedSchedule ? [] : candidateTasks;
+  const suggestedTasks = interestOnlyEntry || parsedSchedule ? [] : candidateTasks;
 
   const entry = await Entry.create({
     userId,
@@ -1415,7 +1406,7 @@ export async function createEntryWithAutomation({ userId, payload = {} }) {
       await runParsedCalendarSideEffects({ entry, userId });
     }
 
-    if (!gatherOnlyEntry && !interestOnlyEntry && !parsedSchedule) {
+    if (!interestOnlyEntry && !parsedSchedule) {
       await generateRipplesAndSuggestions({ entry, text: normalized.text, userId });
     }
     await generateGatherSuggestions({ entry, text: normalized.text, userId });
@@ -1545,7 +1536,7 @@ export async function updateEntryWithAutomation({ userId, entryId, updates = {} 
       section: entry.section,
     });
     const updatedSchedule = parseWorkSchedule(entry.text, entry.date);
-    entry.suggestedTasks = (isGatherOnlyEntry(entry.text) || isInterestOnlyEntry(entry.text, candidateTasks) || updatedSchedule)
+    entry.suggestedTasks = (isInterestOnlyEntry(entry.text, candidateTasks) || updatedSchedule)
       ? []
       : candidateTasks;
   }
@@ -1589,7 +1580,6 @@ export async function updateEntryWithAutomation({ userId, entryId, updates = {} 
         entryId: updated._id,
         beforeRevision: runRevision,
       });
-      const updatedGatherOnly = isGatherOnlyEntry(updated.text);
       const updatedTaskCandidates = buildSuggestedTasks({
         text: updated.text,
         date: updated.date,
@@ -1598,7 +1588,7 @@ export async function updateEntryWithAutomation({ userId, entryId, updates = {} 
       });
       const updatedInterestOnly = isInterestOnlyEntry(updated.text, updatedTaskCandidates);
       const updatedSchedule = parseWorkSchedule(updated.text, updated.date);
-      if (!updatedGatherOnly && !updatedInterestOnly && !updatedSchedule) {
+      if (!updatedInterestOnly && !updatedSchedule) {
         await generateRipplesAndSuggestions({
           entry: updated,
           text: updated.text,
