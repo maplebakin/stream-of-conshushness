@@ -459,3 +459,31 @@ test('mixed Stream capture can be reviewed separately from an older entry', asyn
   await expect(page.getByLabel('Select Yarn')).toHaveCount(1);
   await expect(page.getByLabel('Select Cat litter')).toHaveCount(1);
 });
+
+test('preview edits stay local and match the captured suggestions', async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await registerDisposableUser(page, request, 'preview');
+  const input = page.getByPlaceholder('Capture a thought, task, or reminder…');
+  const preview = page.getByRole('region', { name: 'Draft suggestions' });
+  const toggle = page.getByRole('button', { name: 'Preview suggestions' });
+  const posts = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().includes('/api/entries')) posts.push(req.url());
+  });
+  await input.fill("I'm out of patience. Maybe I need to call Mom.");
+  await toggle.click();
+  await expect(preview).toContainText('No tasks');
+  await input.fill('I still need to pay rent tonight and call Mom in two days. Groceries: apples and pears.');
+  await expect(preview).toHaveCount(0);
+  await toggle.click();
+  await expect(preview.getByRole('listitem')).toHaveCount(4);
+  await expect(preview).toContainText(torontoISODate(2));
+  expect(posts).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Create entry' }).click();
+  await page.getByRole('link', { name: 'Review suggestions' }).click();
+  for (const title of ['Pay rent', 'Call Mom', 'Apples', 'Pears']) {
+    await expect(page.getByLabel('Select ' + title, { exact: true })).toHaveCount(1);
+  }
+  await expect(page.locator('article')).toHaveCount(4);
+});

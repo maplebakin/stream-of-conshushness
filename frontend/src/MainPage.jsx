@@ -10,6 +10,7 @@ import { AuthContext } from './AuthContext.jsx';
 import { getLocalTodayISO, toDisplayDate } from './utils/date.js';
 import SafeHTML from './components/SafeHTML.jsx'; // (top of file)
 import RecentActivityWidget from './components/RecentActivityWidget.jsx';
+import DraftPreview from './components/DraftPreview.jsx';
 import ReviewInboxSummary from './components/ReviewInboxSummary.jsx';
 import { confirmAndTrashEntry, getEntryTrashConfirmationMessage } from './utils/entryDeletion.js';
 import { useReviewCount } from './hooks/useReviewCount.js';
@@ -464,6 +465,9 @@ export default function MainPage() {
           >
             {quickEntrySaving ? 'Catching it…' : 'Capture thought'}
           </button>
+          {quickEntryText.trim() && (
+            <DraftPreview text={quickEntryText} getDate={() => quickEntryDateRef.current || todayISO} />
+          )}
         </form>
 
         <ReviewInboxSummary className="stream-review-summary" counts={reviewCount.counts} total={reviewCount.count} />

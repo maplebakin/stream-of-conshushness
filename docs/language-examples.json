@@ -1,0 +1,59 @@
+[
+  {
+    "text": "I keep thinking about trying pottery. I’d love to learn how to crochet.",
+    "interests": ["Pottery", "Crochet"]
+  },
+  {
+    "text": "I need to check if the library is open tomorrow.",
+    "tasks": [["Check if the library is open", "2027-01-01"]]
+  },
+  {
+    "text": "I still need to pay rent tonight and call Mom in two days.",
+    "tasks": [["Pay rent", "2026-12-31"], ["Call Mom", "2027-01-02"]]
+  },
+  {
+    "text": "Tomorrow, I need to call Mom and Dad and I need to email the school.",
+    "tasks": [["Call Mom and Dad", "2027-01-01"], ["Email the school", null]]
+  },
+  {
+    "text": "I’ve got to renew my license on Friday.",
+    "tasks": [["Renew my license", "2027-01-01"]]
+  },
+  {
+    "text": "Could you remind me to send the forms the day after tomorrow?",
+    "tasks": [["Send the forms", "2027-01-02"]]
+  },
+  {
+    "text": "• Need to book the dentist in a week\n• Groceries: apples and pears",
+    "tasks": [["Book the dentist", "2027-01-07"]],
+    "gather": ["Apples", "Pears"]
+  },
+  {
+    "text": "I need to buy milk and pay rent. I'm curious about pottery.",
+    "tasks": [["Pay rent", null]],
+    "gather": ["Milk"],
+    "interests": ["Pottery"]
+  },
+  {
+    "text": "I need to pick up the kids from school tomorrow.",
+    "tasks": [["Pick up the kids from school", "2027-01-01"]]
+  },
+  {
+    "text": "I’m out of patience. We’re out of milk. I need to get some sleep.",
+    "gather": ["Milk"]
+  },
+  {
+    "text": "We need bread. I need to call the dentist. Wait, I already did that.",
+    "gather": ["Bread"]
+  },
+  {
+    "text": "I need to email the school, but I already did. Maybe I need to call tomorrow?"
+  },
+  {
+    "text": "We’re not out of milk. If we need eggs I’ll go tomorrow."
+  },
+  {
+    "text": "Don't forget to clean the fish tank in two weeks.",
+    "tasks": [["Clean the fish tank", "2027-01-14"]]
+  }
+]

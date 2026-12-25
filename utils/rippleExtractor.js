@@ -1,4 +1,4 @@
-import { journalThoughts } from './journalThoughts.js';
+import { journalThoughts, uncertainAction } from './journalThoughts.js';
 import { extractGatherItems, hasScheduledActionSignal } from './gatherExtractor.js';
 // utils/rippleExtractor.js
 // Ultra-calm task/ripple extraction with strong-intent gating.
@@ -19,7 +19,9 @@ const REQUIRE_STRONG_INTENT = true;          // keep this true for calm behavior
 const REQUIRE_DUE_OR_RECURRENCE = false;     // set true to be monk-level strict
 
 const INTENT_PATS = [
-  /\b(?:i|we)\s+(?:really\s+)?(?:need|have)\s+to\s+/i,
+  /^(?:still\s+)?need\s+to\s+/i,
+  /\b(?:i|we)['’]ve\s+got\s+to\s+/i,
+  /\b(?:i|we)\s+(?:(?:really|still)\s+)?(?:need|have)\s+to\s+/i,
   /\b(?:i|we)\s+must\s+/i,
   /\bdon['’]t\s+forget\s+to\s+/i,
   /\bremind\s+me\s+to\s+/i,
@@ -27,10 +29,6 @@ const INTENT_PATS = [
   /\bbe\s+sure\s+to\s+/i,
   /\bgotta\s+/i,
   /(?:^|\n)\s*todo\s*:\s*/i
-];
-
-const HYPOS = [
-  'should','maybe','might','could','if ','if i','if we','wonder if','thinking about','considering','someday','hopefully'
 ];
 
 const NEGATIONS = ["don't",'do not',"won't",'will not',"can't",'cannot',"shouldn't",'never',' not '];
@@ -114,16 +112,29 @@ function parseRecurrence(s){
 }
 
 // ——— due date (strict) ———
+function shiftDays(iso, count) {
+  const day = new Date(iso + 'T12:00:00Z');
+  day.setUTCDate(day.getUTCDate() + count);
+  return day.toISOString().slice(0, 10);
+}
+
 function parseDueDate(s, entryDateISO){
   const iso=parseExplicitISO(s); if(iso) return iso;
   const low=s.toLowerCase();
+  if (/\bday after tomorrow\b/.test(low)) return shiftDays(entryDateISO, 2);
+  if (/\btonight\b/.test(low)) return entryDateISO;
+  const offset = low.match(/\bin\s+(\d{1,2}|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(days?|weeks?)\b/);
+  if (offset) {
+    const count = offset[1] === 'a' ? 1 : wordNumberToInt(offset[1]);
+    if (count) return shiftDays(entryDateISO, count * (offset[2].startsWith('week') ? 7 : 1));
+  }
   const rel=low.match(/\b(today|tomorrow)\b/); if(rel) return relativeISO(rel[1],entryDateISO);
   if(/\bby\s+the\s+end\s+of\s+the\s+day\b/.test(low)) return relativeISO('today',entryDateISO);
   const inMonths=low.match(/\bin\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+months?\b/);
   if(inMonths){const n=wordNumberToInt(inMonths[1]); if(n) return addMonthsISO(entryDateISO,n);}
   const mNext=low.match(/\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)\b/);
   if(mNext){let wd=mNext[1]; let idx=WEEKDAYS.indexOf(wd); if(idx===-1){const core=wd.slice(0,3); idx=WEEKDAYS.findIndex(w=>w.startsWith(core));} if(idx>=0) return nextWeekdayISO(entryDateISO,idx);}
-  const byWeekday=low.match(/\bby\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)\b/);
+  const byWeekday=low.match(/\b(?:by|on)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)\b/);
   if(byWeekday){let wd=byWeekday[1]; let idx=WEEKDAYS.indexOf(wd); if(idx===-1){const core=wd.slice(0,3); idx=WEEKDAYS.findIndex(w=>w.startsWith(core));} if(idx>=0) return sameOrNextWeekdayISO(entryDateISO,idx);}
   const mThis=low.match(/\bthis\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat|weekend)\b/);
   if(mThis){const wd=mThis[1]; if(wd==='weekend'){return sameOrNextWeekdayISO(entryDateISO,6);} let idx=WEEKDAYS.indexOf(wd); if(idx===-1){const core=wd.slice(0,3); idx=WEEKDAYS.findIndex(w=>w.startsWith(core));} if(idx>=0) return sameOrNextWeekdayISO(entryDateISO,idx);}
@@ -133,8 +144,8 @@ function parseDueDate(s, entryDateISO){
 }
 
 // ——— text gating ———
-function containsHypo(s){const low=s.toLowerCase();return HYPOS.some(h=>low.includes(h));}
-function hasNegationWindow(action, prefix){const hay=`${prefix} ${action}`.toLowerCase();return NEGATIONS.some(n=>hay.includes(n));}
+function containsHypo(s){return /\b(?:should|thinking about|hopefully)\b/i.test(s);}
+function hasNegationWindow(action, prefix){const hay=`${prefix} ${action}`.toLowerCase().replaceAll('’', "'");return NEGATIONS.some(n=>hay.includes(n));}
 function hasActionVerb(action){
   const low=action.toLowerCase();
   for(const v of ACTION_VERBS.filter(v=>v.includes(' '))){if(new RegExp(`\\b${escapeRegex(v)}\\b`,'i').test(low)) return true;}
@@ -145,7 +156,7 @@ function hasActionVerb(action){
 // ——— action slicing ———
 function sliceAction(fullText,startIdx){
   const tail=fullText.slice(startIdx);
-  const boundary=tail.search(/(?=\.|\?|!|$)|(?=,)|(?=;)|(?=\s+\band\b)|(?=\s+\bthen\b)|(?=\s+\bbecause\b)|(?=\s+\bsince\b)/i);
+  const boundary=tail.search(/(?=\.|\?|!|$)|(?=,)|(?=;)|(?=\s+\bthen\b)|(?=\s+\bbecause\b)|(?=\s+\bsince\b)/i);
   const raw=boundary===-1?tail:tail.slice(0,boundary);
   let action=raw.replace(/^\s*(to\s+)?/i,'').replace(/\s+(?:please|now|soon|later)\s*$/i,'').replace(/\s+/g,' ').trim();
   if(!action||action.length<3) return null;
@@ -165,7 +176,7 @@ export function cleanTaskTitle(value=''){
   while(title && title!==prev){
     prev=title;
     title=title
-      .replace(/^(?:i|we)\s+(?:really\s+)?(?:need|have)\s+to\s+/i,'')
+      .replace(/^(?:i|we)\s+(?:(?:really|still)\s+)?(?:need|have)\s+to\s+/i,'')
       .replace(/^(?:i|we)\s+should\s+/i,'')
       .replace(/^(?:i|we)\s+really\s+gotta\s+/i,'')
       .replace(/^gotta\s+/i,'')
@@ -178,6 +189,9 @@ export function cleanTaskTitle(value=''){
   const weekdayAlternates=[...WEEKDAYS,...WEEKDAY_ABBR].join('|');
   const monthAlternates=MONTH_NAMES.join('|');
   const suffixes=[
+    /\s+(?:by\s+)?(?:the\s+)?day after tomorrow\b.*$/i,
+    /\s+in\s+(?:\d{1,2}|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:days?|weeks?)\b.*$/i,
+    /\s+by\s+(?:today|tomorrow|tonight|next week)\b.*$/i,
     /\s+by\s+the\s+end\s+of\s+the\s+day(?:\s+today)?\b.*$/i,
     /\s+in\s+(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+months?\b.*$/i,
     /\s+every\s+other\s+day\b.*$/i,
@@ -186,7 +200,7 @@ export function cleanTaskTitle(value=''){
     /\s+(?:every\s+day|daily)\b.*$/i,
     /\s+\b(?:today|tomorrow|tonight)\b.*$/i,
     new RegExp(`\\s+(?:this|next)\\s+(?:${weekdayAlternates}|weekend)\\b.*$`,'i'),
-    new RegExp(`\\s+by\\s+(?:${weekdayAlternates})\\b.*$`,'i'),
+    new RegExp(`\\s+(?:by|on)\\s+(?:${weekdayAlternates})\\b.*$`,'i'),
     new RegExp(`\\s+(?:on|by)\\s+(?:${monthAlternates})\\b.*$`,'i'),
     /\s+by\s+20\d{2}-\d{2}-\d{2}\b.*$/i,
   ];
@@ -228,6 +242,7 @@ export function extractTasks(text, entryDateISO) {
   if (!text || typeof text !== 'string') return [];
   const date = entryDateISO || toISO(new Date());
   const tasks = journalThoughts(text).flatMap(thought => {
+    if (uncertainAction(thought) || /\b(?:don't|don’t|do not) (?!forget to\b)/i.test(thought)) return [];
     if (/\b(?:i|we) need to (?:buy|pick up)\b/i.test(thought) &&
         !hasScheduledActionSignal(thought) && !parseDueDate(thought, date) &&
         !parseRecurrence(thought) && extractGatherItems(thought).length) return [];

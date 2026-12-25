@@ -14,6 +14,8 @@ export const INTEREST_CATEGORIES = {
 };
 
 const INTEREST_PATTERNS = [
+  { pattern: /\bi(?:['’]ve been| keep| am|['’]m) thinking about trying\s+([^.!?\n]+)/gi, reason: 'tryThing' },
+  { pattern: /\bi(?:['’]d| would) love to learn (?:about |how to )?([^.!?\n]+)/gi, reason: 'learnSkill' },
   { pattern: /\b(?:i(?:'d| would)\s+like|i\s+want)\s+to\s+learn\s+about\s+([^.!?\n]+)/gi, reason: 'learnAbout' },
   { pattern: /\bi\s+want\s+to\s+learn\s+([^.!?\n]+)/gi, reason: 'learnSkill' },
   { pattern: /\b(?:i(?:'d| would)\s+like|i\s+want)\s+to\s+try\s+([^.!?\n]+)/gi, reason: 'tryThing' },

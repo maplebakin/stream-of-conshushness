@@ -1,4 +1,4 @@
-import { journalThoughts } from './journalThoughts.js';
+import { journalThoughts, uncertainAction } from './journalThoughts.js';
 
 const MAX_SUGGESTIONS = 5;
 
@@ -14,6 +14,7 @@ const LISTS = {
 };
 
 const NEED_PATTERNS = [
+  /^(?:groceries|shopping list|to buy)\s*:\s*([^.!?\n]+)/gi,
   /\b(?:i|we)\s+need\s+to\s+(?:get|buy|grab|pick\s+up|purchase)\s+([^.!?\n]+)/gi,
   /\b(?:i|we)\s+need\s+(?:get|buy|grab|pick\s+up|purchase)\s+([^.!?\n]+)/gi,
   /\b(?:i|we)\s+need\s+(?:(?:a|an|some|the)\b\s*)?([^.!?\n]+)/gi,
@@ -189,7 +190,11 @@ export function extractGatherItems(text = '') {
 
 function extractThought(text) {
   const sourceText = cleanPhrase(text);
-  if (!sourceText) return [];
+  if (!sourceText || uncertainAction(sourceText)) return [];
+  if (/\b(?:not|never|aren't|isn't)\s+(?:running\s+)?(?:out of|low on)\b/i.test(sourceText)) return [];
+  if (/\b(?:out of|low on|need(?: more)?)\s+(?:a\s+)?(?:time|energy|patience|spoons|luck|sleep|break|hand|help|rest|ideas|motivation|control|space|breath)\b/i.test(sourceText)) return [];
+  if (/\b(?:pick up|grab|get)\s+(?:the kids|my (?:son|daughter|kids)|me|him|her|them|mom|dad|colton)\b/i.test(sourceText)) return [];
+  if (/\b(?:pick up|get)\b.*\bfrom (?:school|daycare|work|the airport)\b/i.test(sourceText)) return [];
   if (ACTION_REMINDER_GATE.test(sourceText)) return [];
 
   const suggestions = [];
@@ -201,9 +206,11 @@ function extractThought(text) {
       const raw = cleanPhrase(match[1]);
       if (/^to\s+(?!(?:get|buy|grab|pick\s+up|purchase)\b)/i.test(raw)) continue;
       const phrase = stripLeadingNoise(raw);
+      if (/^(?:sleep|rest|help|ready|started|going|home|better|back to .+|out of .+)$/i.test(phrase)) continue;
+      const groceries = /^groceries\s*:/i.test(sourceText);
       const parts = phrase.split(/,\s*(?:and\s+)?|\s+and\s+/i);
       const list = parts.length > 1 && parts.every(part =>
-        part.length >= 3 && (phrase.includes(',') || classifyList(part) !== LISTS.buy)
+        part.length >= 3 && (groceries || phrase.includes(',') || classifyList(part) !== LISTS.buy)
       );
       for (const part of list ? parts : [raw]) {
         const basis = list ? part : match[0];
@@ -214,7 +221,7 @@ function extractThought(text) {
         suggestions.push({
           title,
           description: '',
-          list: classifyList(classificationBasis),
+          list: groceries ? LISTS.grocery : classifyList(classificationBasis),
           sourceText,
           confidence: 0.78,
           reason: 'needPhrase',

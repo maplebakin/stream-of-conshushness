@@ -311,6 +311,29 @@ Choose **Review suggestions** on the entry to see three Gather items, one intere
 
 Extraction uses rules. Sentence breaks, new lines and semicolons help separate thoughts. A clear purchase list can produce several items, while an ambiguous phrase may stay together. The existing per-entry caps are three tasks, five Gather suggestions and five interests. Existing Gather items or prior decisions can reduce those counts.
 
+### Trying a phrase
+
+Type in Stream and choose **Preview suggestions**. The browser runs the task, Gather and interest rules locally. Editing hides the previous preview. The existing draft autosave still applies. Capture runs the additional calendar, work schedule and account-specific checks, so the inbox may differ.
+
+Try “I still need to pay rent tonight and call Mom in two days.” Each action gets its own date. A leading date in “Tomorrow I need to pay rent and call Mom” applies to both actions. A trailing date belongs to the action it follows. A standalone “Scratch that.” skips the preceding clause during suggestion extraction. It cannot undo an accepted item.
+
+### Teaching the interpreter with examples
+
+Add a fictional example to [language-examples.json](docs/language-examples.json). This repository is public. Leave real journal entries out. The examples all use December 31, 2026 as the journal date.
+
+```json
+{
+  "text": "I need to pay rent tomorrow. We need milk. I'm curious about pottery.",
+  "tasks": [["Pay rent", "2027-01-01"]],
+  "gather": ["Milk"],
+  "interests": ["Pottery"]
+}
+```
+
+Use null for an undated task. An omitted category means you expect nothing in it. An example with only text tests that the interpreter stays quiet.
+
+Run `npm test -- utils/__tests__/languageExamples.test.js` from the project root. The examples describe expected behavior. They do not train a model or change the rules automatically. Adjust clause handling in `utils/journalThoughts.js`, or edit the relevant extractor in `utils/` and rerun the tests.
+
 ### Cluster System
 
 Clusters are multi-domain life tags:
